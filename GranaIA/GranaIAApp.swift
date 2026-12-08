@@ -72,7 +72,22 @@ struct RootView: View {
             }
         }
         .task {
+            applyTestArguments()
             if lockEnabled && lock.isLocked { await lock.unlock() }
+        }
+    }
+
+    /// Para testes automáticos no simulador: `-uiDemo YES` pula a apresentação e carrega dados de exemplo;
+    /// `-uiTab N` abre direto na aba N.
+    private func applyTestArguments() {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "uiDemo") {
+            didOnboard = true
+            let count = (try? context.fetchCount(FetchDescriptor<FinanceTransaction>())) ?? 0
+            if count == 0 { SampleData.load(into: context) }
+        }
+        if defaults.object(forKey: "uiTab") != nil {
+            tab = defaults.integer(forKey: "uiTab")
         }
     }
 }

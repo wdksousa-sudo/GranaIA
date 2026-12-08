@@ -1,0 +1,73 @@
+name: Testar no simulador
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar para o simulador
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GranaIA.xcodeproj \
+            -target GranaIA \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee build.log
+
+      - name: Abrir o app e tirar prints
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          for r in runtimes:
+              for d in data[r]:
+                  if d["name"].startswith("iPhone 16 Pro") or d["name"].startswith("iPhone 16"):
+                      print(d["udid"]); sys.exit()
+          for r in runtimes:
+              for d in data[r]:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit()
+          ')
+          echo "Simulador: $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$UDID" build/Debug-iphonesimulator/GranaIA.app
+          mkdir -p shots
+          for TAB in 0 1 2 3 4; do
+            xcrun simctl terminate "$UDID" app.granaia.ios || true
+            xcrun simctl launch --stdout="shots/console-$TAB.txt" --stderr="shots/console-$TAB.txt" \
+              "$UDID" app.granaia.ios -uiDemo YES -uiTab $TAB
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "shots/tela-$TAB.png"
+          done
+          # Apresentação (primeira abertura)
+          xcrun simctl uninstall "$UDID" app.granaia.ios
+          xcrun simctl install "$UDID" build/Debug-iphonesimulator/GranaIA.app
+          xcrun simctl launch "$UDID" app.granaia.ios
+          sleep 8
+          xcrun simctl io "$UDID" screenshot shots/apresentacao.png
+          ls -lh shots
+          # Falha se o app fechou sozinho (crash)
+          if ls ~/Library/Logs/DiagnosticReports/GranaIA* 1>/dev/null 2>&1; then
+            cp ~/Library/Logs/DiagnosticReports/GranaIA* shots/ ; echo "CRASH detectado"; exit 1
+          fi
+
+      - name: Guardar prints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prints-simulador
+          path: |
+            shots/
+            build.log
