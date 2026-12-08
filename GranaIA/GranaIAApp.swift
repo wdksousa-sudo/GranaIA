@@ -31,7 +31,7 @@ struct RootView: View {
     @EnvironmentObject private var sync: SyncService
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
-    @State private var tab = 0
+    @State private var tab = UserDefaults.standard.integer(forKey: "uiTab")
 
     var body: some View {
         ZStack {

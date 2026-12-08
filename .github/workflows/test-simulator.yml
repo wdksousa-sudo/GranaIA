@@ -58,7 +58,8 @@ jobs:
               sleep 10
             done
             [ "$OK" = 1 ] || { echo "Não abriu na aba $TAB"; exit 1; }
-            sleep 10
+            sleep 25
+            xcrun simctl spawn "$UDID" launchctl list | grep -i granaia || echo "APP NAO ESTA RODANDO (tela $TAB)"
             xcrun simctl io "$UDID" screenshot "shots/tela-$TAB.png"
           done
           # Telas novas: Contas fixas, Metas e Regras
@@ -66,14 +67,15 @@ jobs:
             NAME="${EXTRA%%:*}"; ARGS="${EXTRA#*:}"
             xcrun simctl terminate "$UDID" app.granaia.ios || true
             xcrun simctl launch "$UDID" app.granaia.ios -uiDemo YES $ARGS || { sleep 10; xcrun simctl launch "$UDID" app.granaia.ios -uiDemo YES $ARGS; }
-            sleep 10
+            sleep 25
+            xcrun simctl spawn "$UDID" launchctl list | grep -i granaia || echo "APP NAO ESTA RODANDO ($NAME)"
             xcrun simctl io "$UDID" screenshot "shots/tela-$NAME.png"
           done
           # Apresentação (primeira abertura)
           xcrun simctl uninstall "$UDID" app.granaia.ios
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/GranaIA.app
           xcrun simctl launch "$UDID" app.granaia.ios || true
-          sleep 8
+          sleep 25
           xcrun simctl io "$UDID" screenshot shots/apresentacao.png
           ls -lh shots
           # Falha se o app fechou sozinho (crash)
