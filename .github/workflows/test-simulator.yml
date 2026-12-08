@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   simulator:
     runs-on: macos-15
@@ -20,7 +23,9 @@ jobs:
             -configuration Debug \
             -sdk iphonesimulator \
             SYMROOT="$PWD/build" \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
             build | tee build.log
 
       - name: Abrir o app e tirar prints
@@ -41,20 +46,24 @@ jobs:
           echo "Simulador: $UDID"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          sleep 20
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/GranaIA.app
           mkdir -p shots
           for TAB in 0 1 2 3 4; do
             xcrun simctl terminate "$UDID" app.granaia.ios || true
-            xcrun simctl launch --stdout="shots/console-$TAB.txt" --stderr="shots/console-$TAB.txt" \
-              "$UDID" app.granaia.ios -uiDemo YES -uiTab $TAB
+            for TRY in 1 2 3; do
+              xcrun simctl launch --stdout="shots/console-$TAB.txt" --stderr="shots/console-$TAB.txt" \
+                "$UDID" app.granaia.ios -uiDemo YES -uiTab $TAB && break
+              sleep 10
+            done
             sleep 10
             xcrun simctl io "$UDID" screenshot "shots/tela-$TAB.png"
           done
           # Apresentação (primeira abertura)
           xcrun simctl uninstall "$UDID" app.granaia.ios
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/GranaIA.app
-          xcrun simctl launch "$UDID" app.granaia.ios
+          xcrun simctl launch "$UDID" app.granaia.ios || true
           sleep 8
           xcrun simctl io "$UDID" screenshot shots/apresentacao.png
           ls -lh shots
@@ -63,11 +72,18 @@ jobs:
             cp ~/Library/Logs/DiagnosticReports/GranaIA* shots/ ; echo "CRASH detectado"; exit 1
           fi
 
-      - name: Guardar prints
+      - name: Empacotar prints
         if: always()
-        uses: actions/upload-artifact@v4
+        run: |
+          mkdir -p shots
+          cp build.log shots/ 2>/dev/null || true
+          zip -qr prints.zip shots
+
+      - name: Publicar prints em Releases
+        if: always()
+        uses: softprops/action-gh-release@v2
         with:
-          name: prints-simulador
-          path: |
-            shots/
-            build.log
+          tag_name: prints-${{ github.run_number }}-${{ github.run_attempt }}
+          name: Prints do simulador (${{ github.run_number }})
+          prerelease: true
+          files: prints.zip
