@@ -32,14 +32,20 @@ enum Fmt {
     static let monthKeyFormatter = formatter("yyyy-MM", posix: true)
 
     static func monthTitle(_ date: Date) -> String {
-        monthTitleFormatter.string(from: date).capitalized(with: locale)
+        firstUppercased(monthTitleFormatter.string(from: date))
+    }
+
+    /// "dezembro de 2026" → "Dezembro de 2026" (sem deixar o "De" maiúsculo)
+    static func firstUppercased(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return String(first).uppercased(with: locale) + text.dropFirst()
     }
 
     static func dayTitle(_ date: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(date) { return "Hoje" }
         if cal.isDateInYesterday(date) { return "Ontem" }
-        return dayTitleFormatter.string(from: date).capitalized(with: locale)
+        return firstUppercased(dayTitleFormatter.string(from: date))
     }
 
     static func shortDate(_ date: Date) -> String { shortDateFormatter.string(from: date) }
