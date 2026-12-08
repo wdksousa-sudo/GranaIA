@@ -52,11 +52,12 @@ jobs:
           mkdir -p shots
           for TAB in 0 1 2 3 4; do
             xcrun simctl terminate "$UDID" app.granaia.ios || true
+            OK=0
             for TRY in 1 2 3; do
-              xcrun simctl launch --stdout="shots/console-$TAB.txt" --stderr="shots/console-$TAB.txt" \
-                "$UDID" app.granaia.ios -uiDemo YES -uiTab $TAB && break
+              if xcrun simctl launch "$UDID" app.granaia.ios -uiDemo YES -uiTab $TAB; then OK=1; break; fi
               sleep 10
             done
+            [ "$OK" = 1 ] || { echo "Não abriu na aba $TAB"; exit 1; }
             sleep 10
             xcrun simctl io "$UDID" screenshot "shots/tela-$TAB.png"
           done
