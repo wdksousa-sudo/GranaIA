@@ -48,6 +48,8 @@ enum Fmt {
         return firstUppercased(dayTitleFormatter.string(from: date))
     }
 
+    static let monthShortFormatter = formatter("MMM'/'yyyy")
+    static func monthShort(_ date: Date) -> String { monthShortFormatter.string(from: date).replacingOccurrences(of: ".", with: "") }
     static func shortDate(_ date: Date) -> String { shortDateFormatter.string(from: date) }
     static func dayMonth(_ date: Date) -> String { dayMonthFormatter.string(from: date) }
 

@@ -94,3 +94,116 @@ final class ChatEntry {
         self.date = date
     }
 }
+
+/// Conta fixa com vencimento mensal (aluguel, luz, internet…), no estilo "schedules" do Actual.
+@Model
+final class ScheduledBill {
+    @Attribute(.unique) var id: UUID
+    var name: String
+    /// Valor esperado (positivo)
+    var amount: Double
+    /// Dia do vencimento (1–31; em meses curtos vira o último dia)
+    var dayOfMonth: Int
+    var categoryRaw: String
+    /// Trecho da descrição no extrato que identifica o pagamento
+    var matchText: String
+    var isIncome: Bool
+    /// Dias de antecedência do lembrete (0 = sem lembrete)
+    var remindDaysBefore: Int
+    var isActive: Bool
+    var isSample: Bool
+    var createdAt: Date
+
+    init(name: String, amount: Double, dayOfMonth: Int, category: SpendCategory, matchText: String,
+         isIncome: Bool = false, remindDaysBefore: Int = 2, isActive: Bool = true, isSample: Bool = false) {
+        self.id = UUID()
+        self.name = name
+        self.amount = amount
+        self.dayOfMonth = dayOfMonth
+        self.categoryRaw = category.rawValue
+        self.matchText = matchText
+        self.isIncome = isIncome
+        self.remindDaysBefore = remindDaysBefore
+        self.isActive = isActive
+        self.isSample = isSample
+        self.createdAt = .now
+    }
+
+    var category: SpendCategory {
+        get { SpendCategory(rawValue: categoryRaw) ?? .outros }
+        set { categoryRaw = newValue.rawValue }
+    }
+}
+
+/// Meta de economia ("juntar R$ X até tal mês").
+@Model
+final class SavingsGoal {
+    @Attribute(.unique) var id: UUID
+    var name: String
+    var emoji: String
+    var target: Double
+    var saved: Double
+    var deadline: Date?
+    var isSample: Bool
+    var createdAt: Date
+
+    init(name: String, emoji: String = "🎯", target: Double, saved: Double = 0, deadline: Date? = nil, isSample: Bool = false) {
+        self.id = UUID()
+        self.name = name
+        self.emoji = emoji
+        self.target = target
+        self.saved = saved
+        self.deadline = deadline
+        self.isSample = isSample
+        self.createdAt = .now
+    }
+}
+
+/// Regra automática aplicada às transações importadas: "se a descrição contém X → renomear/categorizar/ignorar".
+@Model
+final class TransactionRule {
+    @Attribute(.unique) var id: UUID
+    var matchText: String
+    /// Faixa de valor (absoluto) opcional
+    var minAmount: Double?
+    var maxAmount: Double?
+    var renameTo: String
+    /// "" = não muda a categoria
+    var setCategoryRaw: String
+    var markIgnored: Bool
+    var isActive: Bool
+    var isSample: Bool
+    var createdAt: Date
+
+    init(matchText: String, minAmount: Double? = nil, maxAmount: Double? = nil, renameTo: String = "",
+         setCategory: SpendCategory? = nil, markIgnored: Bool = false, isActive: Bool = true, isSample: Bool = false) {
+        self.id = UUID()
+        self.matchText = matchText
+        self.minAmount = minAmount
+        self.maxAmount = maxAmount
+        self.renameTo = renameTo
+        self.setCategoryRaw = setCategory?.rawValue ?? ""
+        self.markIgnored = markIgnored
+        self.isActive = isActive
+        self.isSample = isSample
+        self.createdAt = .now
+    }
+
+    var setCategory: SpendCategory? {
+        get { SpendCategory(rawValue: setCategoryRaw) }
+        set { setCategoryRaw = newValue?.rawValue ?? "" }
+    }
+
+    /// Ex.: "contém “uber trip” → renomear para “Uber” · Transporte"
+    var summary: String {
+        var condition = "contém “\(matchText)”"
+        if let minAmount, let maxAmount { condition += " · entre \(Fmt.brl(minAmount)) e \(Fmt.brl(maxAmount))" }
+        else if let minAmount { condition += " · a partir de \(Fmt.brl(minAmount))" }
+        else if let maxAmount { condition += " · até \(Fmt.brl(maxAmount))" }
+        var actions: [String] = []
+        if !renameTo.isEmpty { actions.append("renomear para “\(renameTo)”") }
+        if let setCategory { actions.append(setCategory.name) }
+        if markIgnored { actions.append("ignorar") }
+        return condition + " → " + (actions.isEmpty ? "nada" : actions.joined(separator: " · "))
+    }
+}

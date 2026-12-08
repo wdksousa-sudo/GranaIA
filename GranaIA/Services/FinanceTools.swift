@@ -48,6 +48,43 @@ struct FinanceTools {
              ["texto": str("Trecho da descrição, ex.: 'padaria do joão'."),
               "categoria": str("Id da nova categoria.")],
              required: ["texto", "categoria"]),
+        tool("contas_fixas",
+             "Contas fixas (aluguel, luz, internet…): situação de cada uma no mês (paga, a vencer, atrasada) e o que vence nos próximos dias.",
+             ["dias": ["type": "integer", "description": "Janela de próximos vencimentos em dias (padrão 30)."]]),
+        tool("criar_conta_fixa",
+             "Cadastra uma conta fixa mensal com dia de vencimento e lembrete.",
+             ["nome": str("Ex.: 'Aluguel'."),
+              "valor": ["type": "number", "description": "Valor esperado em reais."],
+              "dia": ["type": "integer", "description": "Dia do vencimento (1 a 31)."],
+              "categoria": str("Id da categoria (opcional)."),
+              "texto_extrato": str("Trecho que aparece no extrato quando a conta é paga (opcional; padrão: o nome)."),
+              "lembrete_dias": ["type": "integer", "description": "Dias de antecedência do lembrete (padrão 2; 0 = sem lembrete)."]],
+             required: ["nome", "valor", "dia"]),
+        tool("metas",
+             "Lista as metas de economia com quanto já foi guardado, quanto falta e quanto guardar por mês.", [:]),
+        tool("criar_meta",
+             "Cria uma meta de economia.",
+             ["nome": str("Ex.: 'Viagem para o Chile'."),
+              "valor_alvo": ["type": "number", "description": "Quanto quer juntar, em reais."],
+              "prazo": str("Mês limite AAAA-MM (opcional)."),
+              "ja_guardado": ["type": "number", "description": "Quanto já tem guardado (opcional)."],
+              "emoji": str("Um emoji para a meta (opcional).")],
+             required: ["nome", "valor_alvo"]),
+        tool("guardar_na_meta",
+             "Registra dinheiro guardado (valor positivo) ou retirado (valor negativo) de uma meta.",
+             ["meta": str("Nome ou parte do nome da meta."),
+              "valor": ["type": "number", "description": "Valor em reais; negativo para retirar."]],
+             required: ["meta", "valor"]),
+        tool("criar_regra",
+             "Cria uma regra automática: quando a descrição contém um texto (e opcionalmente o valor está numa faixa), renomeia, muda a categoria e/ou ignora a transação. Vale para as próximas importações e, por padrão, para as existentes.",
+             ["contem": str("Texto que a descrição deve conter."),
+              "renomear_para": str("Novo nome (opcional)."),
+              "categoria": str("Id da categoria (opcional)."),
+              "ignorar": ["type": "boolean", "description": "Ignorar nos relatórios (opcional)."],
+              "valor_min": ["type": "number", "description": "Valor mínimo absoluto (opcional)."],
+              "valor_max": ["type": "number", "description": "Valor máximo absoluto (opcional)."],
+              "aplicar_existentes": ["type": "boolean", "description": "Aplicar às transações já existentes (padrão true)."]],
+             required: ["contem"]),
     ]
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: Any],
@@ -72,6 +109,12 @@ struct FinanceTools {
         case "adicionar_transacao": return "Registrando transação…"
         case "definir_orcamento": return "Ajustando orçamento…"
         case "recategorizar": return "Recategorizando…"
+        case "contas_fixas": return "Conferindo vencimentos…"
+        case "criar_conta_fixa": return "Cadastrando conta fixa…"
+        case "metas": return "Olhando suas metas…"
+        case "criar_meta": return "Criando meta…"
+        case "guardar_na_meta": return "Atualizando meta…"
+        case "criar_regra": return "Criando regra…"
         default: return "Pensando…"
         }
     }
@@ -91,6 +134,12 @@ struct FinanceTools {
             case "adicionar_transacao": result = try addTransaction(input)
             case "definir_orcamento": result = try setBudget(input)
             case "recategorizar": result = try recategorize(input)
+            case "contas_fixas": result = try bills(input)
+            case "criar_conta_fixa": result = try createBill(input)
+            case "metas": result = try goals()
+            case "criar_meta": result = try createGoal(input)
+            case "guardar_na_meta": result = try contribute(input)
+            case "criar_regra": result = try createRule(input)
             default: result = ["erro": "Ferramenta desconhecida: \(name)"]
             }
             return Self.json(result)
@@ -336,5 +385,126 @@ struct FinanceTools {
         if let first = matches.first { Categorizer.learn(description: first.title, category: category) }
         try context.save()
         return ["ok": true, "alteradas": matches.count, "categoria": category.rawValue]
+    }
+
+    // MARK: - Planejamento (contas fixas, metas, regras)
+
+    private func bills(_ input: [String: Any]) throws -> [String: Any] {
+        let bills = try context.fetch(FetchDescriptor<ScheduledBill>(sortBy: [SortDescriptor(\.dayOfMonth)]))
+        let txs = try allTransactions()
+        let days = min(max(Int(number(input["dias"]) ?? 30), 1), 60)
+        func item(_ o: BillOccurrence) -> [String: Any] {
+            var d: [String: Any] = ["nome": o.bill.name, "valor_previsto": r(o.bill.amount), "vencimento": o.dueDate.isoDay,
+                                    "situacao": o.isPaid ? "paga" : (o.isOverdue ? "atrasada" : "a vencer"),
+                                    "categoria": o.bill.categoryRaw]
+            if let p = o.payment { d["pago_em"] = p.date.isoDay; d["valor_pago"] = r(abs(p.amount)) }
+            if !o.isPaid { d["dias_ate_vencer"] = o.daysUntil }
+            return d
+        }
+        let month = Planning.occurrences(bills, txs, month: Date()).filter { !$0.bill.isIncome }
+        return [
+            "total_contas": bills.count,
+            "mes_atual": month.map(item),
+            "total_previsto_mes": r(month.reduce(0) { $0 + $1.bill.amount }),
+            "falta_pagar_mes": r(month.filter { !$0.isPaid }.reduce(0) { $0 + $1.bill.amount }),
+            "proximos_vencimentos": Planning.upcoming(bills, txs, days: days).map(item),
+            "observacao": bills.isEmpty ? "Nenhuma conta fixa cadastrada. Use listar_assinaturas para sugerir e criar_conta_fixa para cadastrar." : "",
+        ]
+    }
+
+    private func createBill(_ input: [String: Any]) throws -> [String: Any] {
+        guard let name = (input["nome"] as? String)?.trimmed, !name.isEmpty,
+              let value = number(input["valor"]), value > 0,
+              let day = number(input["dia"]).map({ Int($0) }), (1...31).contains(day) else {
+            throw ClaudeError(message: "Informe nome, valor e dia (1 a 31).")
+        }
+        var category = Categorizer.categorize(description: name, amount: -value, providerCategory: nil)
+        if let c = input["categoria"] as? String, !c.isEmpty {
+            guard let cat = SpendCategory.from(c) else { throw notFound(c) }
+            category = cat
+        }
+        let match = (input["texto_extrato"] as? String)?.trimmed
+        let bill = ScheduledBill(name: name, amount: value, dayOfMonth: day, category: category,
+                                 matchText: (match?.isEmpty == false ? match! : name.merchantKey),
+                                 remindDaysBefore: Int(number(input["lembrete_dias"]) ?? 2))
+        context.insert(bill)
+        try context.save()
+        let ctx = context
+        Task { await Planning.rescheduleBillReminders(context: ctx) }
+        return ["ok": true, "nome": name, "valor": r(value), "dia": day, "categoria": category.rawValue,
+                "texto_extrato": bill.matchText]
+    }
+
+    private func goalDict(_ g: SavingsGoal) -> [String: Any] {
+        var d: [String: Any] = ["nome": g.name, "emoji": g.emoji, "alvo": r(g.target), "guardado": r(g.saved),
+                                "falta": r(Planning.remaining(g)),
+                                "progresso_percentual": Int((Planning.progress(g) * 100).rounded())]
+        if let deadline = g.deadline { d["prazo"] = deadline.monthKey }
+        if let monthly = Planning.monthlyNeeded(g) { d["guardar_por_mes"] = r(monthly) }
+        if let months = Planning.monthsLeft(g) { d["meses_restantes"] = months }
+        return d
+    }
+
+    private func goals() throws -> [String: Any] {
+        let goals = try context.fetch(FetchDescriptor<SavingsGoal>(sortBy: [SortDescriptor(\.createdAt)]))
+        return ["metas": goals.map(goalDict),
+                "total_guardado": r(goals.reduce(0) { $0 + $1.saved }),
+                "guardar_por_mes_total": r(goals.compactMap { Planning.monthlyNeeded($0) }.reduce(0, +))]
+    }
+
+    private func createGoal(_ input: [String: Any]) throws -> [String: Any] {
+        guard let name = (input["nome"] as? String)?.trimmed, !name.isEmpty,
+              let target = number(input["valor_alvo"]), target > 0 else {
+            throw ClaudeError(message: "Informe nome e valor_alvo.")
+        }
+        var deadline: Date?
+        if let p = input["prazo"] as? String, !p.isEmpty {
+            guard let d = Fmt.monthKeyFormatter.date(from: String(p.prefix(7))) else {
+                throw ClaudeError(message: "Prazo deve ser AAAA-MM.")
+            }
+            deadline = d.endOfMonth.addingDays(-1)
+        }
+        let emoji = (input["emoji"] as? String)?.trimmed
+        let goal = SavingsGoal(name: name, emoji: (emoji?.isEmpty == false ? String(emoji!.prefix(2)) : "🎯"),
+                               target: target, saved: max(number(input["ja_guardado"]) ?? 0, 0), deadline: deadline)
+        context.insert(goal)
+        try context.save()
+        return ["ok": true, "meta": goalDict(goal)]
+    }
+
+    private func contribute(_ input: [String: Any]) throws -> [String: Any] {
+        guard let query = (input["meta"] as? String)?.folded.trimmed, !query.isEmpty,
+              let value = number(input["valor"]), value != 0 else {
+            throw ClaudeError(message: "Informe a meta e o valor.")
+        }
+        let goals = try context.fetch(FetchDescriptor<SavingsGoal>())
+        guard let goal = goals.first(where: { $0.name.folded == query }) ?? goals.first(where: { $0.name.folded.contains(query) || query.contains($0.name.folded) }) else {
+            throw ClaudeError(message: "Meta não encontrada. Metas existentes: " + goals.map(\.name).joined(separator: ", "))
+        }
+        goal.saved = max(goal.saved + value, 0)
+        try context.save()
+        return ["ok": true, "meta": goalDict(goal)]
+    }
+
+    private func createRule(_ input: [String: Any]) throws -> [String: Any] {
+        guard let text = (input["contem"] as? String)?.trimmed, !text.isEmpty else {
+            throw ClaudeError(message: "Informe o texto que a descrição deve conter.")
+        }
+        var category: SpendCategory?
+        if let c = input["categoria"] as? String, !c.isEmpty {
+            guard let cat = SpendCategory.from(c) else { throw notFound(c) }
+            category = cat
+        }
+        let rename = ((input["renomear_para"] as? String) ?? "").trimmed
+        let ignore = (input["ignorar"] as? Bool) ?? false
+        guard !rename.isEmpty || category != nil || ignore else {
+            throw ClaudeError(message: "A regra precisa de pelo menos uma ação: renomear_para, categoria ou ignorar.")
+        }
+        let rule = TransactionRule(matchText: text, minAmount: number(input["valor_min"]), maxAmount: number(input["valor_max"]),
+                                   renameTo: rename, setCategory: category, markIgnored: ignore)
+        context.insert(rule)
+        try context.save()
+        let applied = ((input["aplicar_existentes"] as? Bool) ?? true) ? RuleEngine.applyToExisting(rule, context: context) : 0
+        return ["ok": true, "regra": rule.summary, "transacoes_alteradas": applied]
     }
 }

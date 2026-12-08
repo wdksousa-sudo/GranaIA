@@ -14,6 +14,8 @@ struct ChatView: View {
         "Onde estou gastando mais?",
         "Quais assinaturas eu pago?",
         "Vou estourar algum orçamento?",
+        "O que vence esta semana?",
+        "Como estão minhas metas? Quanto preciso guardar por mês?",
         "Quanto gastei com iFood nos últimos 3 meses?",
         "Registre um gasto de R$ 45 no mercado hoje",
         "Me dá 3 dicas para economizar com base nos meus gastos",

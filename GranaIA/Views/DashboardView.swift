@@ -8,6 +8,8 @@ struct DashboardView: View {
     @Query(sort: \FinanceTransaction.date, order: .reverse) private var transactions: [FinanceTransaction]
     @Query(sort: \BankAccount.name) private var accounts: [BankAccount]
     @Query private var budgets: [Budget]
+    @Query(sort: \ScheduledBill.dayOfMonth) private var bills: [ScheduledBill]
+    @Query(sort: \SavingsGoal.createdAt) private var goals: [SavingsGoal]
     @EnvironmentObject private var sync: SyncService
     @EnvironmentObject private var assistant: FinanceAssistant
     @Environment(\.modelContext) private var context
@@ -32,6 +34,8 @@ struct DashboardView: View {
                     } else {
                         MonthSwitcher(month: $month)
                         summaryCard
+                        if !bills.isEmpty { billsCard }
+                        if !goals.isEmpty { goalsCard }
                         if !accounts.isEmpty { accountsCard }
                         categoriesCard
                         dailyCard
@@ -100,6 +104,47 @@ struct DashboardView: View {
                 Label("Projeção de gastos no mês: \(Fmt.brl(projection))", systemImage: "chart.line.uptrend.xyaxis")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var billsCard: some View {
+        let upcoming = Planning.upcoming(bills, transactions, days: 15)
+        let monthItems = Planning.occurrences(bills, transactions, month: Date()).filter { !$0.bill.isIncome }
+        let paidCount = monthItems.filter(\.isPaid).count
+
+        return Card {
+            CardHeader(title: "Próximos vencimentos", icon: "calendar.badge.clock")
+            if upcoming.isEmpty {
+                Label("Nada vencendo nos próximos 15 dias.", systemImage: "checkmark.seal.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.green)
+            } else {
+                ForEach(upcoming.prefix(4)) { occurrence in
+                    BillRow(occurrence: occurrence)
+                }
+            }
+            Text("\(paidCount) de \(monthItems.count) contas do mês já pagas")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var goalsCard: some View {
+        Card {
+            CardHeader(title: "Metas", icon: "target")
+            ForEach(goals.prefix(3)) { goal in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("\(goal.emoji) \(goal.name)").font(.subheadline.weight(.medium)).lineLimit(1)
+                        Spacer()
+                        Text("\(Int((Planning.progress(goal) * 100).rounded()))%")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    GoalProgressBar(progress: Planning.progress(goal))
+                    Text(Planning.goalStatus(goal)).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -258,7 +303,7 @@ struct DashboardView: View {
     private var askCard: some View {
         Card {
             CardHeader(title: "Pergunte ao Grana", icon: "bubble.left.and.text.bubble.right")
-            ForEach(["Quanto gastei com delivery este mês?", "Tenho alguma assinatura esquecida?", "Vou conseguir fechar o mês no azul?"], id: \.self) { question in
+            ForEach(["O que vence esta semana?", "Tenho alguma assinatura esquecida?", "Como estão minhas metas?"], id: \.self) { question in
                 Button {
                     openChat()
                     Task { await assistant.send(question, context: context) }

@@ -86,11 +86,14 @@ enum DataTransfer {
 
         let existing = Set(try context.fetch(FetchDescriptor<FinanceTransaction>()).map(\.id))
         let accountName = "\(parsed.bank ?? "Extrato") · OFX"
+        let rules = RuleEngine.activeRules(context)
         var added = 0
         for p in parsed.transactions where !existing.contains(p.id) {
             let category = Categorizer.categorize(description: p.title, amount: p.amount, providerCategory: nil)
-            context.insert(FinanceTransaction(id: p.id, date: p.date, title: p.title, amount: p.amount,
-                                              category: category, accountName: accountName, source: "ofx"))
+            let tx = FinanceTransaction(id: p.id, date: p.date, title: p.title, amount: p.amount,
+                                        category: category, accountName: accountName, source: "ofx")
+            context.insert(tx)
+            RuleEngine.apply(rules, to: tx)
             added += 1
         }
         try context.save()

@@ -57,6 +57,7 @@ final class SyncService: ObservableObject {
             var txById = Dictionary(existingTx.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let existingAccounts = try context.fetch(FetchDescriptor<BankAccount>())
             var accountById = Dictionary(existingAccounts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let rules = RuleEngine.activeRules(context)
 
             for itemId in ids {
                 let item = try await service.item(itemId)
@@ -101,6 +102,7 @@ final class SyncService: ObservableObject {
                                                         accountName: "\(institution) · \(name)", source: "pluggy",
                                                         providerCategory: t.category)
                             context.insert(tx)
+                            RuleEngine.apply(rules, to: tx)
                             txById[t.id] = tx
                             newCount += 1
                         }
@@ -112,6 +114,7 @@ final class SyncService: ObservableObject {
             lastMessage = "Sincronizado: \(accountCount) conta(s), \(newCount) nova(s) transação(ões)" +
                 (updatedCount > 0 ? ", \(updatedCount) atualizada(s)." : ".")
             NotificationService.checkBudgets(context: context)
+            await Planning.rescheduleBillReminders(context: context)
         } catch {
             lastMessage = error.localizedDescription
         }

@@ -19,7 +19,8 @@ struct GranaIAApp: App {
                 .environmentObject(sync)
                 .environmentObject(assistant)
         }
-        .modelContainer(for: [BankAccount.self, FinanceTransaction.self, Budget.self, ChatEntry.self])
+        .modelContainer(for: [BankAccount.self, FinanceTransaction.self, Budget.self, ChatEntry.self,
+                             ScheduledBill.self, SavingsGoal.self, TransactionRule.self])
     }
 }
 
@@ -44,8 +45,8 @@ struct RootView: View {
                 ChatView()
                     .tabItem { Label("Grana IA", systemImage: "sparkles") }
                     .tag(2)
-                BudgetsView()
-                    .tabItem { Label("Orçamentos", systemImage: "chart.pie.fill") }
+                PlanView()
+                    .tabItem { Label("Planejar", systemImage: "calendar.badge.checkmark") }
                     .tag(3)
                 SettingsView()
                     .tabItem { Label("Ajustes", systemImage: "gearshape.fill") }
@@ -66,7 +67,10 @@ struct RootView: View {
             case .background:
                 lock.lockIfEnabled()
             case .active:
-                Task { await sync.syncIfStale(context: context) }
+                Task {
+                    await sync.syncIfStale(context: context)
+                    await Planning.rescheduleBillReminders(context: context)
+                }
             default:
                 break
             }

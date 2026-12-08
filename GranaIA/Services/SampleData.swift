@@ -91,12 +91,39 @@ enum SampleData {
             context.insert(Budget(category: category, limit: limit))
         }
 
+        // Contas fixas, metas e uma regra de exemplo
+        let bills: [(String, Double, Int, SpendCategory, String, Bool)] = [
+            ("Salário", 7200, 5, .salario, "salario", true),
+            ("Aluguel", 2100, 10, .moradia, "aluguel", false),
+            ("Condomínio", 520, 10, .moradia, "condominio", false),
+            ("Luz (Enel)", 190, 12, .contas, "enel", false),
+            ("Internet (Vivo Fibra)", 119.99, 15, .contas, "vivo fibra", false),
+            ("Água (Sabesp)", 90, 18, .contas, "sabesp", false),
+            ("Smart Fit", 129.90, 3, .saude, "smart fit", false),
+        ]
+        for (name, amount, day, category, match, income) in bills {
+            context.insert(ScheduledBill(name: name, amount: amount, dayOfMonth: day, category: category, matchText: match,
+                                         isIncome: income, remindDaysBefore: income ? 0 : 2, isSample: true))
+        }
+        let nextJuly = cal.date(from: DateComponents(year: cal.component(.year, from: now) + 1, month: 7, day: 28)) ?? now.addingMonths(7)
+        context.insert(SavingsGoal(name: "Viagem para o Chile", emoji: "✈️", target: 8000, saved: 2350,
+                                   deadline: nextJuly, isSample: true))
+        context.insert(SavingsGoal(name: "Reserva de emergência", emoji: "🛟", target: 20000, saved: 6400,
+                                   deadline: now.addingMonths(18), isSample: true))
+        context.insert(SavingsGoal(name: "Celular novo", emoji: "📱", target: 4500, saved: 900, isSample: true))
+        let rule = TransactionRule(matchText: "uber trip", renameTo: "Uber", setCategory: .transporte, isSample: true)
+        context.insert(rule)
+
         try? context.save()
+        RuleEngine.applyToExisting(rule, context: context)
     }
 
     static func remove(from context: ModelContext) {
         try? context.delete(model: FinanceTransaction.self, where: #Predicate { $0.source == "demo" })
         try? context.delete(model: BankAccount.self, where: #Predicate { $0.source == "demo" })
+        try? context.delete(model: ScheduledBill.self, where: #Predicate { $0.isSample == true })
+        try? context.delete(model: SavingsGoal.self, where: #Predicate { $0.isSample == true })
+        try? context.delete(model: TransactionRule.self, where: #Predicate { $0.isSample == true })
         try? context.save()
     }
 

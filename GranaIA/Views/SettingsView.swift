@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var message: String?
     @State private var confirmDeleteAll = false
     @State private var loaded = false
+    @State private var showRules = UserDefaults.standard.bool(forKey: "uiRules")
 
     var body: some View {
         NavigationStack {
@@ -38,6 +39,16 @@ struct SettingsView: View {
 
                 aiSection
                 openFinanceSection
+
+                Section {
+                    NavigationLink {
+                        RulesView()
+                    } label: {
+                        Label("Regras automáticas", systemImage: "wand.and.stars")
+                    }
+                } footer: {
+                    Text("Renomeie e categorize sozinho o que chega dos bancos.")
+                }
 
                 if !accounts.isEmpty {
                     Section("Contas") {
@@ -73,6 +84,7 @@ struct SettingsView: View {
                                     message = "Permita notificações para o Grana IA nos Ajustes do iPhone."
                                 } else {
                                     NotificationService.checkBudgets(context: context)
+                                    await Planning.rescheduleBillReminders(context: context)
                                 }
                             }
                         }
@@ -99,6 +111,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Ajustes")
+            .navigationDestination(isPresented: $showRules) { RulesView() }
             .onAppear(perform: loadSecrets)
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [UTType(filenameExtension: "ofx") ?? .data, .data, .plainText],
                           allowsMultipleSelection: true) { result in
@@ -278,6 +291,9 @@ struct SettingsView: View {
         try? context.delete(model: BankAccount.self)
         try? context.delete(model: Budget.self)
         try? context.delete(model: ChatEntry.self)
+        try? context.delete(model: ScheduledBill.self)
+        try? context.delete(model: SavingsGoal.self)
+        try? context.delete(model: TransactionRule.self)
         try? context.save()
         UserDefaults.standard.removeObject(forKey: PrefKey.lastSync)
     }

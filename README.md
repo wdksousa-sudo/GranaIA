@@ -15,8 +15,11 @@ Feito 100% em **SwiftUI + SwiftData + Swift Charts**, sem bibliotecas de terceir
 |---|---|
 | **Início** | Resultado do mês, receitas × gastos, saldo das contas e faturas, gráfico de rosca por categoria (com orçamento), gastos por dia com média, insights automáticos ("você gastou 18% a mais que no mesmo período do mês passado"), projeção do mês, atalhos para perguntar à IA |
 | **Transações** | Lista por dia, busca, filtros (mês/todo o período, gasto/receita, categoria), adicionar/editar/apagar, "ignorar nos relatórios", recategorizar e **aplicar a transações parecidas** (o app aprende a regra) |
-| **Grana IA** (chat) | Agente com Claude que usa 9 ferramentas sobre seus dados reais: resumo mensal, busca de transações, assinaturas, saldos, projeção, histórico mês a mês, registrar transação, definir orçamento, recategorizar |
-| **Orçamentos** | Limite por categoria com barra de progresso, sugestão pela média dos últimos 3 meses (−10%/−20%), alertas em 80% e 100% |
+| **Grana IA** (chat) | Agente com Claude que usa 15 ferramentas (inclui contas fixas, metas e regras) sobre seus dados reais: resumo mensal, busca de transações, assinaturas, saldos, projeção, histórico mês a mês, registrar transação, definir orçamento, recategorizar |
+| **Planejar → Orçamentos** | Limite por categoria com barra de progresso, sugestão pela média dos últimos 3 meses (−10%/−20%), alertas em 80% e 100% |
+| **Planejar → Contas fixas** | Aluguel, luz, internet… com dia de vencimento; marca como **paga sozinha** ao achar o pagamento no extrato; mostra atrasadas e próximas; lembrete X dias antes; sugere cadastrar as cobranças mensais detectadas |
+| **Planejar → Metas** | "Juntar R$ 8.000 até julho": progresso, quanto falta e **quanto guardar por mês**; botão Guardar/Retirar |
+| **Ajustes → Regras automáticas** | "Se a descrição contém X (e o valor está entre A e B) → renomear, mudar categoria e/ou ignorar", com prévia e aplicação ao histórico; lista as categorias aprendidas |
 | **Assinaturas** | Detecção automática de cobranças recorrentes (mesmo estabelecimento, valor parecido, ~1x/mês) com total mensal e anual |
 | **Ajustes** | Chave do Claude e credenciais do Pluggy (no Keychain), sincronização, importar extrato **OFX**, exportar **CSV**, Face ID, notificações, lembrete semanal, dados de exemplo |
 
@@ -73,6 +76,8 @@ Não existe um clone open source do Pierre: ele é um produto fechado da CloudWa
 | [rarfell/dimeApp](https://github.com/rarfell/dimeApp) | Referência de app de gastos nativo em SwiftUI (sem IA nem Open Finance) |
 
 ---
+
+Contas fixas, metas e regras foram inspiradas no [Actual Budget](https://github.com/actualbudget/actual) (schedules, goal templates e rules).
 
 ## Arquitetura
 

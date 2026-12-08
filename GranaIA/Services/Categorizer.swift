@@ -108,6 +108,12 @@ enum Categorizer {
         UserDefaults.standard.dictionary(forKey: rulesKey) as? [String: String] ?? [:]
     }
 
+    static func forget(key: String) {
+        var rules = learnedRules()
+        rules.removeValue(forKey: key)
+        UserDefaults.standard.set(rules, forKey: rulesKey)
+    }
+
     /// Guarda "esse estabelecimento é dessa categoria" para as próximas sincronizações.
     static func learn(description: String, category: SpendCategory) {
         let key = description.merchantKey

@@ -61,6 +61,14 @@ jobs:
             sleep 10
             xcrun simctl io "$UDID" screenshot "shots/tela-$TAB.png"
           done
+          # Telas novas: Contas fixas, Metas e Regras
+          for EXTRA in "plan1:-uiTab 3 -uiPlan 1" "plan2:-uiTab 3 -uiPlan 2" "regras:-uiTab 4 -uiRules YES"; do
+            NAME="${EXTRA%%:*}"; ARGS="${EXTRA#*:}"
+            xcrun simctl terminate "$UDID" app.granaia.ios || true
+            xcrun simctl launch "$UDID" app.granaia.ios -uiDemo YES $ARGS || { sleep 10; xcrun simctl launch "$UDID" app.granaia.ios -uiDemo YES $ARGS; }
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "shots/tela-$NAME.png"
+          done
           # Apresentação (primeira abertura)
           xcrun simctl uninstall "$UDID" app.granaia.ios
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/GranaIA.app

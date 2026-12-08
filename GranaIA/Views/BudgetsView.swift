@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 
+/// Lista de orçamentos (fica dentro da aba Planejar).
 struct BudgetsView: View {
     @Query(sort: \Budget.categoryRaw) private var budgets: [Budget]
     @Query(sort: \FinanceTransaction.date, order: .reverse) private var transactions: [FinanceTransaction]
@@ -10,7 +11,6 @@ struct BudgetsView: View {
     private var monthTx: [FinanceTransaction] { FinanceAnalytics.inMonth(transactions, Date()) }
 
     var body: some View {
-        NavigationStack {
             List {
                 let txs = monthTx
                 let totalLimit = budgets.reduce(0) { $0 + $1.limit }
@@ -83,13 +83,11 @@ struct BudgetsView: View {
                     Text("Você recebe um aviso ao chegar em 80% e ao passar de 100% (ative as notificações em Ajustes). Dica: peça ao Grana \"monte um orçamento para mim\".")
                 }
             }
-            .navigationTitle("Orçamentos")
             .sheet(item: $editing) { category in
                 BudgetEditor(category: category,
                              suggestion: FinanceAnalytics.averageMonthlySpending(transactions, category: category))
                     .presentationDetents([.medium, .large])
             }
-        }
     }
 }
 
